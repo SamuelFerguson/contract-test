@@ -1,0 +1,22 @@
+{
+  "name": "contract_test",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test:consumer": "jest tests/consumer --testTimeout=30000",
+    "test:provider": "jest tests/provider --testTimeout=30000",
+    "test": "npm run test:consumer"
+  },
+  "jest": {
+    "testEnvironment": "node"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@pact-foundation/pact": "^16.3.0",
+    "axios": "^1.15.0",
+    "jest": "^30.3.0"
+  }
+}
