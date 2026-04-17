@@ -6,8 +6,14 @@ Consumer-driven contract testing using [Pact](https://docs.pact.io/) and Jest.
 
 This framework ensures that a **consumer** (the service making API calls) and a **provider** (the service serving those calls) agree on the shape of their interactions. The consumer defines the contract; the provider verifies it.
 
+**Local mode** (default — no broker needed):
 ```
-Consumer Tests  →  Pact File (.json)  →  Provider Verification
+Consumer Tests  →  pacts/*.json  →  Provider Verification
+```
+
+**Broker mode** (multi-team, CI/CD):
+```
+Consumer Tests  →  Pact Broker  →  Provider Verification  →  Verification Results  →  Broker
 ```
 
 ## Project Structure
@@ -22,7 +28,8 @@ Contract_Test/
 │   └── provider/
 │       └── user.provider.test.js       # Verifies the pact against a real provider
 ├── pacts/
-│   └── UserConsumer-UserProvider.json  # Auto-generated contract (commit this)
+│   └── UserConsumer-UserProvider.json  # Auto-generated contract (commit if not using a broker)
+├── .env.example                        # Environment variable reference
 └── package.json
 ```
 
@@ -52,6 +59,51 @@ Replays each interaction from the pact file against your running provider and as
 
 `PROVIDER_BASE_URL` defaults to `http://localhost:3001` if the env var is not set.
 
+## Pact Broker Integration
+
+A Pact Broker acts as a central registry for contracts — consumers publish pacts to it and providers pull them down to verify. This is optional; the framework works without it using local pact files.
+
+### Setup (PactFlow — recommended)
+
+1. Create a free account at [pactflow.io](https://pactflow.io)
+2. Generate a read/write API token from your PactFlow dashboard
+3. Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+PACT_BROKER_BASE_URL=https://your-org.pactflow.io
+PACT_BROKER_TOKEN=your_read_write_token_here
+```
+
+### Publishing pacts (consumer side)
+
+When the broker env vars are set, consumer tests automatically publish the generated pact to the broker. Use the publish script to tag pacts with the current git commit and branch:
+
+```bash
+PACT_BROKER_BASE_URL=https://your-org.pactflow.io \
+PACT_BROKER_TOKEN=your_token \
+npm run test:consumer:publish
+```
+
+The `test:consumer:publish` script automatically sets `PACT_CONSUMER_VERSION` to the short git SHA and `PACT_CONSUMER_TAG` to the current branch name.
+
+### Verifying against the broker (provider side)
+
+When broker env vars are set, the provider test pulls pacts from the broker instead of local files and publishes the verification result back:
+
+```bash
+PROVIDER_BASE_URL=http://localhost:3001 \
+PACT_BROKER_BASE_URL=https://your-org.pactflow.io \
+PACT_BROKER_TOKEN=your_token \
+PACT_PROVIDER_VERSION=$(git rev-parse --short HEAD) \
+npm run test:provider
+```
+
+The `consumerVersionTags` option controls which consumer pacts are fetched (defaults to `main`). Adjust `PACT_CONSUMER_TAG` to verify pacts from a specific branch.
+
+### Without a broker (local mode)
+
+Omit all `PACT_BROKER_*` env vars. The consumer test writes to `pacts/` and the provider test reads from it. Commit the pact file so both sides share the same contract.
+
 ## Writing Consumer Tests
 
 Each test describes a single interaction: a request the consumer will make and the minimum response it needs.
@@ -64,7 +116,7 @@ await provider
   .willRespondWith({
     status: 200,
     body: {
-      id: integer(1),       // flexible matcher — any integer
+      id: integer(1),        // flexible matcher — any integer
       name: string('Alice'), // flexible matcher — any string
     },
   })
@@ -91,12 +143,6 @@ stateHandlers: {
   },
 },
 ```
-
-## Pact File
-
-The generated `pacts/UserConsumer-UserProvider.json` is the contract. **Commit this file** — it is the source of truth shared between consumer and provider teams.
-
-Do not edit it by hand. Re-run `npm run test:consumer` to regenerate it after changing consumer tests.
 
 ## Matchers Reference
 

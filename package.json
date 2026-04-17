@@ -4,6 +4,7 @@
   "main": "index.js",
   "scripts": {
     "test:consumer": "jest tests/consumer --testTimeout=30000",
+    "test:consumer:publish": "PACT_CONSUMER_VERSION=$(git rev-parse --short HEAD) PACT_CONSUMER_TAG=$(git rev-parse --abbrev-ref HEAD) jest tests/consumer --testTimeout=30000",
     "test:provider": "jest tests/provider --testTimeout=30000",
     "test": "npm run test:consumer"
   },

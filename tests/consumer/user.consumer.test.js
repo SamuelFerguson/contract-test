@@ -1,13 +1,25 @@
 const { PactV3, MatchersV3 } = require('@pact-foundation/pact');
-const { like, integer, string } = MatchersV3;
+const { integer, string } = MatchersV3;
 const path = require('path');
 const UserApiClient = require('../../src/apiClient');
+
+const brokerUrl = process.env.PACT_BROKER_BASE_URL;
+const brokerToken = process.env.PACT_BROKER_TOKEN;
+const usingBroker = !!(brokerUrl && brokerToken);
 
 const provider = new PactV3({
   consumer: 'UserConsumer',
   provider: 'UserProvider',
   dir: path.resolve(__dirname, '../../pacts'),
   logLevel: 'warn',
+  ...(usingBroker && {
+    publishOptions: {
+      pactBrokerUrl: brokerUrl,
+      pactBrokerToken: brokerToken,
+      consumerVersion: process.env.PACT_CONSUMER_VERSION || 'local',
+      tags: [process.env.PACT_CONSUMER_TAG || 'main'],
+    },
+  }),
 });
 
 describe('User API - Consumer Contract', () => {
